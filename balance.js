@@ -25,7 +25,7 @@ window.BAL = {
   rimShader: 0.55,         // post-shader sun-side edge rim on dark silhouettes (works for flat sprite art)
   maxFall: 2600,
   // rider geometry (from hips)
-  tipLen: 84, compressLen: 34, headLen: 62, headR: 19, bodyR: 20,
+  tipLen: 84, compressLen: 16, headLen: 62, headR: 19, bodyR: 20,
   // landing
   perfectAngle: 0.21,      // rad (~12 deg)
   okAngle: 0.72,           // rad (~41 deg); beyond = wipeout
@@ -51,9 +51,13 @@ window.BAL = {
   // bouncy pads (springy branches, snow drifts)
   bounceRest: 0.8, bounceKick: 300, bounceMax: 1900, bounceSettle: 600, driftRest: 0.72, driftOk: 0.95,
   // birds + pickups
-  birdStart: 22, birdChance: 0.35, stompV: 1350, stompPts: 150, birdR: 30, bumpUp: 650,
+  birdStart: 22, birdChance: 0.35, stompV: 1350, stompPts: 150, birdR: 30, vultStompPad: 14, bumpUp: 650,
   // tumbleweeds blow in from the storm side; falling rocks drop down chimneys
-  weeds: true, weedStart: 8, weedEnd: 150, weedPerMin: 3.2, weedPerMax: 6, weedR: 26, weedV: 300,
+  saguaros: true, saguaroChance: 0.3, saguaroScale: 0.42,   // Modelr saguaros on low-zone roofs (arrival end): any touch = PRICKED
+  boulders: true, boulderChance: 0.22,                        // Modelr boulders at the far end of roofs (landable steps)
+  // physics scarf (verlet chain; code rider now, Modelr scarf-less frames later)
+  scarfPhys: true, scarfWind: 520, scarfGrav: 380, scarfDamp: 0.95,
+  weeds: true, weedStart: 8, weedEnd: 150, weedPerMin: 3.2, weedPerMax: 6, weedR: 30.4, weedGround: 33.4, weedSpin: 0.03, weedV: 300,
   rockStart: 40, rockPerMin: 2.4, rockPerMax: 3.6, rockR: 20, rockWarn: 1.0,
   superChance: 0.07, superStart: 15, superMul: 1.3,
   // storm chaser (follows the trail)
