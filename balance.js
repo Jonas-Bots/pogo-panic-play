@@ -12,10 +12,17 @@ window.BAL = {
   maxCharge: 1.3,          // charge + stored rebound energy cap
   groundLean: 0.0058,      // rad per px of sideways drag while on a roof (absolute)
   leanMax: 2.0,            // rad (~115 deg) far past safe; head hits the roof near ~80 deg
-  airSpin: 0.085,          // rad/s per px of sideways drag in the air
-  airSpinMax: 13,          // rad/s cap
-  airSpinResp: 14,         // how fast spin follows the thumb
-  airSpinDamp: 2.2,        // spin decay when not touching
+  // air spin (M3: much gentler). rate = sign * airSpinMax * (max(0,|dx|-airSpinDead)/airSpinRange)^airSpinCurve
+  airSpinMax: 6.5,         // rad/s cap (was 13) - a full flip needs about a second of a long drag
+  airSpinDead: 18,         // px of sideways drag ignored (deadzone)
+  airSpinRange: 230,       // px of drag beyond the deadzone to reach max spin
+  airSpinCurve: 1.6,       // >1 = eased: small drags turn gently
+  airSpinResp: 6,          // how fast spin follows the thumb (lower = smoother)
+  airSpinHoldDamp: 0.6,    // extra angular damping while holding
+  airSpinDamp: 3.0,        // spin decay when not touching
+  aimInvert: true,         // slingshot ground aim: drag left -> lean/aim right
+  airSpinInvert: true,     // same inversion for air spin
+  rimShader: 0.55,         // post-shader sun-side edge rim on dark silhouettes (works for flat sprite art)
   maxFall: 2600,
   // rider geometry (from hips)
   tipLen: 84, compressLen: 34, headLen: 62, headR: 19, bodyR: 20,
@@ -45,9 +52,12 @@ window.BAL = {
   bounceRest: 0.8, bounceKick: 300, bounceMax: 1900, bounceSettle: 600, driftRest: 0.72, driftOk: 0.95,
   // birds + pickups
   birdStart: 22, birdChance: 0.35, stompV: 1350, stompPts: 150, birdR: 30, bumpUp: 650,
+  // tumbleweeds blow in from the storm side; falling rocks drop down chimneys
+  weeds: true, weedStart: 8, weedEnd: 150, weedPerMin: 3.2, weedPerMax: 6, weedR: 26, weedV: 300,
+  rockStart: 40, rockPerMin: 2.4, rockPerMax: 3.6, rockR: 20, rockWarn: 1.0,
   superChance: 0.07, superStart: 15, superMul: 1.3,
   // storm chaser (follows the trail)
-  stormDelay: 2.5, stormBase: 140, stormRamp: 0.45, stormMax: 270, stormR: 520, stormKill: 0.72,
+  stormDelay: 3.5, stormBase: 130, stormRamp: 0.45, stormMax: 270, stormR: 520, stormKill: 0.72,
   stormLag: 1600, stormCatch: 0.5, stormBehind: 1300, fallDepth: 1500,
   // juice
   hitStopPerfect: 0.055, shakeKick: 9, shakeBonk: 22, shakeLand: 4,
