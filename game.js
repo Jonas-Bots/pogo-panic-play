@@ -483,7 +483,7 @@ function step(dt) {
 }
 function hintWanted(k) {
   if (G.hints[k]) return false;
-  if (k === 'charge') return R.state === 'ground' && G.mode !== 'dead';
+  if (k === 'charge') return G.mode === 'start' || (R.state === 'ground' && G.mode === 'play' && R.gt > .3);
   if (k === 'lean') return G.hints.charge && R.state === 'ground' && G.mode === 'play' && R.gt > .25;
   if (k === 'kick') return G.hints.lean && R.state === 'air' && G.mode === 'play' && G.maxH > 3;
   if (k === 'spin') return G.hints.kick && R.state === 'air' && G.mode === 'play' && R.airT > .25;
@@ -812,7 +812,7 @@ function render() {
   for (const t of G.texts) { const a = clamp(t.life / t.max * 2.5, 0, 1); const pop = 1 + Math.max(0, (t.life - t.max + .12) / .12) * .5; ctx.globalAlpha = a; text(t.text, t.x < 140 ? 140 : t.x > 580 ? 580 : t.x, t.y, t.size * pop, t.col); ctx.globalAlpha = 1; }
   // hints (world-anchored near rider)
   const hx = clamp(R.p.x + 120, 160, 600);
-  drawHint('charge', hx, R.p.y - 60, 'DRAG DOWN, LET GO', 'down');
+  drawHint('charge', hx, (R.state === 'ground' ? R.p.y : R.tip.y - 84) - 60, 'DRAG DOWN, LET GO', 'down');
   drawHint('lean', R.p.x, R.p.y + 140, 'DRAG SIDEWAYS TO LEAN', 'side');
   if (G.hintA.kick > .01) { ctx.globalAlpha = G.hintA.kick; text('TILT YOUR STICK INTO WALLS', VW / 2, R.p.y + 150, 34, '#ffd2f0'); text('TO KICK OFF THEM!', VW / 2, R.p.y + 190, 34, '#ffd2f0'); ctx.globalAlpha = 1; }
   if (G.hintA.spin > .01) { ctx.globalAlpha = G.hintA.spin; text('HOLD + DRAG IN THE AIR TO FLIP', VW / 2, R.p.y + 150, 32, '#fff'); ctx.globalAlpha = 1; }
