@@ -96,7 +96,7 @@ function pathAdd(r, opts = {}) {
   const alt = r.alt;
   if (gen.noteI < NOTES.length && alt >= NOTES[gen.noteI].alt && r.w >= 140 && !r.camp && !opts.noNote) r.note = NOTES[gen.noteI++];
   else if (!gen.scarf && alt >= 196 && r.w >= 120 && r.camp == null && !opts.noNote) { r.scarf = true; gen.scarf = true; }
-  if ((r.kind === 'ledge' || r.kind === 'outcrop') && alt > B.crumbleStart && rng() < Math.min(B.crumbleMax, B.crumbleChance + (alt - B.crumbleStart) * B.crumbleRamp)) r.crumble = true;
+  if ((r.kind === 'ledge' || r.kind === 'outcrop') && !r.chim && alt > B.crumbleStart && rng() < Math.min(B.crumbleMax, B.crumbleChance + (alt - B.crumbleStart) * B.crumbleRamp)) r.crumble = true;
   const dx = wp.x - prev.x;
   if (Math.abs(dx) > 150 && rng() < B.coinChance) {
     for (let i = 0; i < 3; i++) { const t = (i + 1) / 4; G.coins.push({ x: lerp(prev.x, wp.x, t), y: lerp(prev.y, wp.y, t) - 150 - Math.sin(t * Math.PI) * 60, taken: false, ph: fx() * TAU }); }
@@ -135,27 +135,51 @@ function segChimney(open) {
   const x0 = a.x + a.w + gap, fy = a.y - rr(0, 70);
   const porch = open ? 170 : T;
   const floor = addRect({ x: x0, y: fy, w: porch + W + TR, h: B.pillarH, kind: 'pillar' });
-  floor.chim = true; pathAdd(floor);
+  floor.chim = true; floor.chimFloor = true; floor.chimDir = 1; pathAdd(floor); // chimneys open to the left at floor level: on the floor you face the far wall
   const inX = x0 + porch;
-  addRect({ x: x0, y: fy - H - 600, w: T, h: H + 600 - 400, kind: 'cliff' }); // M7: both sides walled - walls are the only way to turn around
+  addRect({ x: x0, y: fy - H - 1300, w: T, h: H + 1300 - 400, kind: 'cliff' }); // M7: both sides walled - walls are the only way to turn around
   const lw = open ? 150 : Math.min(130, W * .36);
   const ledges = [];
   for (let j = 1; j < 40; j++) {
-    const y = fy - H + B.ledgeStep * j, side = j % 2 ? -1 : 1;
+    const y = fy - H + B.ledgeStep * j - 80, side = j % 2 ? -1 : 1; // M9: top ledge 170 below the exit (lower jumps)
     const h = side < 0 && open ? rr(60, 100) : 34;
     if (y + h > fy - 330) break;
     ledges.push({ y, side, h });
   }
+  // M9 lower jumps: the first ledge must be reachable from the floor
+  while (ledges.length && ledges[ledges.length - 1].y < fy - 480) { const L = ledges[ledges.length - 1]; ledges.push({ y: L.y + B.ledgeStep, side: -L.side, h: -L.side < 0 && open ? rr(60, 100) : 34 }); }
+  if (ledges.length && ledges[ledges.length - 1].side > 0) for (const L of ledges) { L.side = -L.side; L.h = L.side < 0 && open ? rr(60, 100) : 34; } // lowest ledge on the entrance side: bounce off the far wall up onto it
   for (let k = ledges.length - 1; k >= 0; k--) {
     const L = ledges[k];
     let r;
-    if (L.side < 0) r = open ? addRect({ x: inX - 60 + rr(0, 30), y: L.y, w: 150, h: L.h, kind: 'outcrop' }) : addRect({ x: inX - 10, y: L.y, w: lw + 10, h: 34, kind: 'ledge', side: -1 });
-    else r = addRect({ x: inX + W - lw, y: L.y, w: lw + 10, h: 34, kind: 'ledge', side: 1 });
+    if (L.side < 0) r = open ? addRect({ x: x0 + T + rr(0, 20), y: L.y, w: 150, h: L.h, kind: 'outcrop' }) : addRect({ x: inX, y: L.y, w: lw, h: 34, kind: 'ledge', side: -1 }); // M9: never inside the left wall (it used to pop you onto its top)
+    else r = addRect({ x: inX + W - lw, y: L.y, w: lw, h: 34, kind: 'ledge', side: 1 });
     r.chim = true; pathAdd(r);
   }
   if (!open && -fy / B.pxPerM > B.rockStart) G.spawners.push({ x0: inX + lw + 14, x1: inX + W - lw - 14, yTop: fy - H, yBot: fy, t: rr(.5, 2), per: rr(B.rockPerMin, B.rockPerMax) });
   const rw = addRect({ x: inX + W, y: fy - H, w: TR, h: H, kind: 'cliff' });
   pathAdd(rw);
+}
+// M9 (Jonas t76u): rolling ground - a run of touching roof segments whose heights follow a smooth wave (steps <= 26 px,
+// small enough to hop over), climbing overall. Fewer pits; drawn as one smooth hill line. Sometimes a low ceiling (bonk risk).
+function segRoll() {
+  const a = gen.last, alt = -a.y / B.pxPerM, d = diffAt(alt);
+  const n = Math.floor(rr(B.rollMin, B.rollMax + 1)), ph = rng() * TAU, A = rr(10, 20), trend = -rr(9, 18) - d * 6, fq = rr(.55, .9);
+  let x = a.x + a.w + rr(90, 140), y = a.y - rr(0, 40), prev = null; const segs = [];
+  for (let i = 0; i < n; i++) {
+    const w = rr(95, 135), dy = clamp(trend + A * Math.sin(ph + i * fq) * 1.6, -26, 22);
+    if (i) y += dy;
+    const r = addRect({ x, y, w, h: B.pillarH, kind: 'pillar', roll: true });
+    if (prev) { r.rollPrev = prev; prev.rollNext = r; }
+    pathAdd(r, { noNote: i !== Math.floor(n / 2) }); segs.push(r); prev = r; x += w;
+    if (r.w > 100 && hash(r.id, 503) > .7) addProp({ k: ['rock_small_a', 'rock_small_b', 'pebbles_a', 'pebbles_b', 'rock_small_c'][(gen.rotS = (gen.rotS || 0) + 1) % 5], x: r.x + r.w * .5, y: r.y, sc: 1, on: r, kind: 'deco' });
+  }
+  // a low ceiling over the hill: you pass under with normal hops; a hard jump straight up bonks
+  if (n >= 7 && alt > B.rollCeilStart && rng() < B.rollCeilChance) {
+    const k = Math.floor(rr(2, n - 3)), s0 = segs[k], s1 = segs[k + 1], ow = rr(190, 240), cx = s1.x;
+    const gy = Math.min(s0.y, s1.y, (segs[k - 1] || s0).y, (segs[k + 2] || s1).y);
+    addRect({ x: cx - ow / 2, y: gy - rr(B.rollCeilMin, B.rollCeilMax) - 44, w: ow, h: 44, kind: 'overhang', lowCeil: true });
+  }
 }
 function segCamp(i) {
   const a = gen.last;
@@ -173,11 +197,14 @@ function genSegment() {
   const alt = -gen.last.y / B.pxPerM, bi = biomeAt(alt);
   if (!gen.summit && alt >= B.summitM - 12) { segSummit(); return; }
   if (gen.campI < B.campsAt.length && alt >= B.campsAt[gen.campI]) { segCamp(gen.campI++); return; }
-  const wt = [[.55, .2, .25], [.35, .35, .3], [.4, .3, .3], [.4, .3, .3]][bi];
-  let k = rng(), type = k < wt[0] ? 'trav' : k < wt[0] + wt[1] ? 'chim' : 'cliff';
+  const wt = [[.3, .4, .12, .18], [.22, .33, .25, .2], [.25, .3, .25, .2], [.3, .3, .2, .2]][bi];
+  let k = rng(), type = k < wt[0] ? 'trav' : k < wt[0] + wt[1] ? 'roll' : k < wt[0] + wt[1] + wt[2] ? 'chim' : 'cliff';
   if (gen.segs < 1) type = 'trav';
-  if (type !== 'trav' && gen.lastSeg !== 'trav' && rng() < .7) type = 'trav';
+  const flat = t => t === 'trav' || t === 'roll';
+  if (!flat(type) && !flat(gen.lastSeg) && rng() < .7) type = rng() < .5 ? 'roll' : 'trav';
+  if (type === 'roll' && gen.lastSeg === 'roll') type = 'trav';
   if (type === 'trav') segTraverse(Math.floor(rr(B.travMin, B.travMax + 1)));
+  else if (type === 'roll') segRoll();
   else segChimney(type === 'cliff');
   gen.lastSeg = type; gen.segs++;
 }
@@ -312,8 +339,9 @@ function dressRoof(r) {
   const pl = roofPlan(r.id, r.alt, r.bi), h1 = hash(r.id, 501), h2 = hash(r.id, 502), h3 = hash(r.id, 503), bi = Math.min(2, r.bi | 0);
   if (pl.arch && r.w >= 300 + 316 + (pl.bould ? 170 : 0)) placeSolid(r, 'arch', r.x + 150 + 158, 1);
   else if (pl.sag) { const L = CACT_ALL, k = L[(gen.rotC = (gen.rotC || 0) + 1) % L.length] || 'saguaro_a', C = CACTK[k], sc = B.saguaroScale * C.sc * (.9 + h2 * .2), x = r.x + Math.max(C.half * sc + 90, r.w * .42);
-    if (C.caps) placeCapsCactus(r, k, x, sc); else placeSaguaro(r, k, x, sc);
-    if (bi < 2 && h2 > .8 && !C.caps && PROPDATA.haz.saguaro_tiny) placeSaguaro(r, 'saguaro_tiny', x + C.half * sc + 26, B.saguaroScale * 1.25); } // a seedling on the far side: widens the hazard a little // mid-roof: land short of it or clear it
+    const fits = (cx, hw) => cx - hw >= r.x + B.cactusEdge && cx + hw <= r.x + r.w - B.cactusEdge; // M9: only on solid roof, clear of the gap edges
+    if (fits(x, C.half * sc)) { if (C.caps) placeCapsCactus(r, k, x, sc); else placeSaguaro(r, k, x, sc);
+      if (bi < 2 && h2 > .8 && !C.caps && PROPDATA.haz.saguaro_tiny && fits(x + C.half * sc + 26, 30)) placeSaguaro(r, 'saguaro_tiny', x + C.half * sc + 26, B.saguaroScale * 1.25); } } // a seedling on the far side: widens the hazard a little // mid-roof: land short of it or clear it
   if (r.note && B.markers) { placeMarker(r, r.x + r.w - 34, B.markerScale); }
   else if (pl.bould) { const L = r.bi >= 3 ? FAR_BY_BIOME[3] : FAR_ALL, k = L[(gen.rotF = (gen.rotF || 0) + 1) % L.length], half = PROPS.rock[k] ? PROPS.rock[k].half : LANDK[k].half * (LANDK[k].sc > 0 ? 1 : 1);
     if (k === 'saguaro_fallen') placeFallen(r, r.x + r.w - half - 4, LANDK[k].sc); else placeBoulder(r, k, r.x + r.w - half - 4); }
@@ -351,7 +379,7 @@ function fxHook(e) {
 // ---------- core sim ----------
 // M7 (Jonas t73u): hold time = power (height, a bit of distance); sideways swipe distance = distance, always in the travel direction
 // M8 (Jonas t74u): the jump bar goes up and down while you hold; release = the bar's current value (a timing meter)
-function barAt(t) { const p = (Math.max(0, t) / B.barPeriod) % 1; return p < .5 ? p * 2 : 2 - p * 2; }
+function barAt(t) { return .5 - .5 * Math.cos(TAU * Math.max(0, t) / B.barPeriod); } // M9: smooth sine rise/fall, eases at both ends
 function launchVel(holdT, swipeDx, perfect) {
   const u = barAt(holdT), s = clamp(Math.abs(swipeDx) / B.swipePx, 0, 1), peak = u >= B.barPerfect;
   let vy = lerp(B.vyMin, B.vyMax, u), vx = lerp(B.vxMin, B.vxMax, s) * lerp(1, B.holdVxMul, u);
@@ -392,7 +420,7 @@ function land(r, tip) {
   story(r);
   const flips = Math.floor((Math.abs(R.rot) + 0.8) / TAU);
   const hop = r === R.takeoff && R.airT < B.hopMinAir && R.kicks === 0 && flips === 0;
-  if (!r.chim && !hop) R.dir = routeFace(); // open ground: you face up the route again; inside a chimney the wall-bounce direction is kept
+  if (r.chimFloor && !hop) R.dir = r.chimDir; else if (!r.chim && !hop) R.dir = routeFace(); // open ground: you face up the route again; inside a chimney the wall-bounce direction is kept
   R.state = 'ground'; R.ground = r; R.gt = 0; R.impact = impact; R.om = 0; R.face = R.dir;
   R.v.x = 0; R.v.y = 0;
   const pressedAgo = G.t - I.pressT;
@@ -440,7 +468,7 @@ function land(r, tip) {
 // a really bad landing angle: stumble back upright with a little hop (no death); costs the combo and a beat of control
 function stumble(r, tip) {
   const s = Math.sign(wrap(R.th)) || 1;
-  R.lastGroundY = r.y; story(r); if (r.pi != null) R.lastPi = r.pi; if (!r.chim) R.dir = routeFace();
+  R.lastGroundY = r.y; story(r); if (r.pi != null) R.lastPi = r.pi; if (r.chimFloor) R.dir = r.chimDir; else if (!r.chim) R.dir = routeFace();
   R.p.y = r.y - B.tipLen - 2; R.p.x = tip.x; R.state = 'air'; R.takeoff = r; R.airT = 0; R.kicks = 0; R.rot = 0; R.c = 0; R.catch = false;
   R.v.x = -s * B.stumbleKick; R.v.y = -B.stumbleHop; R.om = 0; R.stumbleT = B.stumbleTime; R.squash = .4;
   G.combo = 1; fxBreak(); float(tip.x, r.y - 120, 'STUMBLE', '#ffd9b0', 30, .9); AU.thunk(.6); AU.bonk(.25); shake(6); puff(tip.x, r.y, 10, '#e0b07a', 200);
@@ -460,10 +488,10 @@ function bounce(r, impact) {
   return true;
 }
 // ---- M7 walls: any side contact in the air bounces you back the other way; the new direction sticks (momentum kept)
-const isWall = r => !r.hazard && !r.boulder && !r.prop && r.h > 60; // rock faces only: boulders and props just block, they never turn you around
+const isWall = r => !r.hazard && r.h > 60; // M9: tall boulders/props also turn you around (else a tall rock pins you: you only move forward) // rock faces only: boulders and props just block, they never turn you around
 function wallBounce(r, nx, vIn) {
   R.dir = nx; R.face = nx; R.wallCd = B.wallBounceCd; R.kicks++;
-  R.v.x = nx * Math.max(B.wallBounceMin, Math.abs(vIn) * B.wallRest); R.v.y = Math.max(R.v.y - B.wallBounceUp, -B.vyMax);
+  R.v.x = nx * Math.max(B.wallBounceMin, Math.abs(vIn) * B.wallRest); R.v.y = Math.max(R.v.y - B.wallBounceUp, -B.vyMax); if (r.boulder || r.prop) R.v.y = Math.min(R.v.y, -B.wallHopUp); // always pops you up and back a bit (no pinning against a rock)
   R.squash = .3;
   const hx = R.p.x - nx * B.bodyR, hy = R.p.y - 10; puff(hx, hy, 8, '#e0b07a', 200); sparks(hx, hy, 6, '#ffe2b0');
   AU.thunk(.5); AU.boing(.45, .9); shake(4); ripple(hx, hy, .5);
@@ -598,7 +626,7 @@ function airStep(dt, S) {
     if (r.hazard) { die('cactus', r, h); return; }
     let dl = Math.hypot(h.dx, h.dy);
     let nx, ny;
-    if (dl < 1e-3) { nx = 0; ny = -1; dl = 0; } else { nx = h.dx / dl; ny = h.dy / dl; }
+    if (dl < 1e-3) { const o = insideOut(bc, r); nx = o.nx; ny = o.ny; dl = -o.d; } else { nx = h.dx / dl; ny = h.dy / dl; } // M9: centre inside a rock -> out the nearest side (it used to shove you up and over tall walls)
     // ledge forgiveness: torso dropping onto a roof edge with the tip just off it -> step onto the roof
     if (r.type === 'plat' && R.v.y > 0 && ny < -0.5 && Math.abs(wrap(R.th)) < B.okAngle) {
       const t0 = tipPos(); const ex = t0.x < r.x ? r.x + 6 : t0.x > r.x + r.w ? r.x + r.w - 6 : t0.x;
@@ -611,12 +639,13 @@ function airStep(dt, S) {
   checkHead(S);
 }
 // the head is a soft body (t67u) except for a hard near-vertical ceiling hit (t73u: 'you can still hit your head, it's just harder'). Cacti still prick.
+function insideOut(p, r) { const c = [[p.x - r.x, -1, 0], [r.x + r.w - p.x, 1, 0], [p.y - r.y, 0, -1], [r.y + r.h - p.y, 0, 1]].sort((a, b) => a[0] - b[0])[0]; return { d: c[0], nx: c[1], ny: c[2] }; }
 function checkHead(S) {
   const h = headPos();
   for (const r of S) { const c = circRect(h, B.headR, r); if (!c) continue;
     if (r.hazard) { die('cactus', r, c); return true; }
     if (R.state !== 'air') continue; // on the ground the lean is clamped so the head never reaches a wall (see safeLean)
-    let dl = Math.hypot(c.dx, c.dy), nx = 0, ny = 1; if (dl > 1e-3) { nx = c.dx / dl; ny = c.dy / dl; }
+    let dl = Math.hypot(c.dx, c.dy), nx = 0, ny = 1; if (dl > 1e-3) { nx = c.dx / dl; ny = c.dy / dl; } else { const o = insideOut(h, r); nx = o.nx; ny = o.ny; dl = -o.d; }
     const push = B.headR - dl; R.p.x += nx * push; R.p.y += ny * push;
     if (Math.abs(nx) > .7 && R.wallCd <= 0 && isWall(r) && R.v.x * nx < -30) { wallBounce(r, Math.sign(nx), R.v.x); continue; } // head against a wall side = a wall bounce too
     const vn = R.v.x * nx + R.v.y * ny;
@@ -1671,6 +1700,15 @@ function drawRock(r, top, bot, P) {
   if (r.fallT >= 0 && r.active) ox = Math.sin(G.t * 70) * 3;
   ctx.save(); ctx.translate(ox, 0);
   const tall = r.kind === 'pillar' || r.kind === 'cliff' || r.kind === 'summit';
+  if (tall && r.roll) { // M9 rolling ground: one smooth hill line across touching segments
+    const pv = r.rollPrev, nx = r.rollNext, yL = pv ? (pv.y + r.y) / 2 : r.y, yR = nx ? (nx.y + r.y) / 2 : r.y, yb = Math.max(r.y, yL, yR) + 2, ys = Math.max(yb, top);
+    ctx.fillStyle = TG; ctx.fillRect(r.x - .5, ys, r.w + 1, y1 - ys);
+    ctx.beginPath(); ctx.moveTo(r.x - .5, yL); ctx.quadraticCurveTo(r.x + r.w / 2, r.y * 2 - (yL + yR) / 2, r.x + r.w + .5, yR); ctx.lineTo(r.x + r.w + .5, yb + 1); ctx.lineTo(r.x - .5, yb + 1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,170,110,.05)'; for (let k = 1; k * 70 + r.y < y1 && k < 30; k++) if (r.y + 36 + k * 70 > ys) ctx.fillRect(r.x, r.y + 36 + k * 70, r.w, 3);
+    ctx.strokeStyle = P.rim; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(r.x - .5, yL); ctx.quadraticCurveTo(r.x + r.w / 2, r.y * 2 - (yL + yR) / 2, r.x + r.w + .5, yR); ctx.stroke();
+    if (!pv) { ctx.fillStyle = TG; for (let k = 1; k < 30; k++) { const yy = r.y + k * 52; if (yy > y1) break; const a1 = hash(r.id * 7, k); if (a1 > .4) ctx.fillRect(r.x - 4 - a1 * 7, yy, 6 + a1 * 7, 16 + a1 * 22); } }
+    ctx.restore(); return;
+  }
   if (tall) {
     const ys = Math.max(r.y, top);
     ctx.fillStyle = TG; ctx.fillRect(r.x, ys, r.w, y1 - ys);
