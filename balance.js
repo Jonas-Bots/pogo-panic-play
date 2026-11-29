@@ -21,7 +21,7 @@ window.BAL = {
   flowWindow: 0.35, flowGain: 0.12, flowDrain: 0.6, // flow: re-launch within flowWindow s of landing to build it
   apexSlow: 0.32, apexSlowScale: 0.45,               // slow-mo at the apex of a near-vertical big jump (real time only)
   zoomOut: 0.16,                                     // camera pulls back up to 16% on big airtime
-  gusts: true, gustStart: 70, gustEveryMin: 9, gustEveryMax: 15, gustWarn: 1.4, gustTime: 1.6, gustAcc: 520,
+  gusts: true, gustStart: 70, gustEveryMin: 9, gustEveryMax: 15, gustWarn: 1.4, gustTime: 1.6, gustAcc: 320,
   uprightK: 9, uprightResp: 10, // air: the rider rights himself (no air spin input)
   // walls: cling + slide; swipe (press-drag-release) launches in the swipe direction, distance = power
   wallSlide: 230, wallLean: 0.3, wallTapPx: 14, wallSwipePx: 220, wallVMin: 700, wallVMax: 1900, wallCd: 0.2,

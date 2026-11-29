@@ -728,7 +728,7 @@ function summitReached(r) {
 function nextWaypoint() { if (R.ground && R.ground.pi != null) G.lastPi = R.ground.pi; return G.path[Math.min((G.lastPi || 0) + 1, G.path.length - 1)]; }
 function birdPos(b, t) { return { x: b.x0 + Math.sin(t * .9 + b.ph) * b.amp, y: b.y0 + Math.sin(t * 3.1 + b.ph) * 12 }; }
 function step(dt) {
-  G.t += dt;
+  G.t += dt; if (G.biomeToast > 0) G.biomeToast -= dt;
   const S = solids();
   for (const r of G.rects) {
     if (r.fallT >= 0) { r.fallT -= dt; if (r.fallT < 0 && r.active) { r.active = false; r.fallen = true; r.vy = 0; puff(r.x + r.w / 2, r.y + r.h, 16, '#d9c3a0', 260); AU.crumble(); } }
@@ -989,11 +989,12 @@ function drawFlow() {
 function drawGust() {
   const g = G.gust; if (!g.ph) return; const I0 = g.ph === 1 ? (1 - g.t / B.gustWarn) : 1, a = (g.ph === 2 ? G.gustI : I0 * .8);
   ctx.save(); ctx.lineCap = 'round';
-  for (let i = 0; i < 14; i++) {
+  { const ux = g.dir > 0 ? 0 : VW, sg = ctx.createLinearGradient(ux, 0, VW - ux, 0); sg.addColorStop(0, 'rgba(232,168,110,' + (a * .22).toFixed(3) + ')'); sg.addColorStop(.6, 'rgba(232,168,110,0)'); ctx.fillStyle = sg; ctx.fillRect(0, 0, VW, VH); }
+  for (let i = 0; i < 22; i++) {
     const y = VH * (.15 + hash(i, 91) * .75) + Math.sin(G.t * 2 + i) * 14, L = 120 + hash(i, 92) * 220, sp = 900 + hash(i, 93) * 700;
     const x = g.dir > 0 ? wrap2(hash(i, 94) * VW * 2 + G.t * sp, -L, VW + L) : VW - wrap2(hash(i, 94) * VW * 2 + G.t * sp, -L, VW + L);
-    const gr = ctx.createLinearGradient(x - g.dir * L, 0, x, 0); gr.addColorStop(0, 'rgba(240,190,140,0)'); gr.addColorStop(1, 'rgba(250,210,165,' + (a * .45).toFixed(3) + ')');
-    ctx.strokeStyle = gr; ctx.lineWidth = 1.5 + hash(i, 95) * 2.5; ctx.beginPath(); ctx.moveTo(x - g.dir * L, y); ctx.quadraticCurveTo(x - g.dir * L * .5, y - 8 * Math.sin(G.t * 3 + i), x, y); ctx.stroke();
+    const gr = ctx.createLinearGradient(x - g.dir * L, 0, x, 0); gr.addColorStop(0, 'rgba(240,190,140,0)'); gr.addColorStop(1, 'rgba(252,214,170,' + (a * .75).toFixed(3) + ')');
+    ctx.strokeStyle = gr; ctx.lineWidth = 2.5 + hash(i, 95) * 4; ctx.beginPath(); ctx.moveTo(x - g.dir * L, y); ctx.quadraticCurveTo(x - g.dir * L * .5, y - 8 * Math.sin(G.t * 3 + i), x, y); ctx.stroke();
   }
   ctx.restore();
 }
@@ -2009,7 +2010,7 @@ function drawHUD() {
   // biome toast
   const bnow = Math.min(G.summitDone ? 3 : 2, biomeAt(Math.max(0, -R.lastGroundY / B.pxPerM)));
   if (bnow > G.biomeShown && (bnow < 3 || G.summitT > 5)) { G.biomeShown = bnow; G.biomeToast = 2.6; }
-  if (G.biomeToast > 0) { G.biomeToast -= 1 / 60; ctx.globalAlpha = clamp(G.biomeToast, 0, 1); htext(BIOMES[bnow].name, VW / 2, 200, 30, 1, 'center'); ctx.globalAlpha = 1; }
+  if (G.biomeToast > 0) { ctx.globalAlpha = clamp(G.biomeToast, 0, 1); htext(BIOMES[bnow].name, VW / 2, 200, 30, 1, 'center'); ctx.globalAlpha = 1; }
   // summit: one word, spaced wide, then time and score small. No confetti.
   if (G.summitDone && G.summitT > 1 && G.summitT < 9 && G.mode === 'play') {
     const a = clamp(Math.min((G.summitT - 1) / 1.2, (9 - G.summitT) / 1.5), 0, 1);
