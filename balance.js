@@ -10,8 +10,24 @@ window.BAL = {
   chargeCurve: 0.85,       // charge -> speed curve exponent
   chargePx: 210,           // drag-down distance (logical px) for full charge
   maxCharge: 1.3,          // charge + stored rebound energy cap
-  groundLean: 0.0058,      // rad per px of sideways drag while on a roof (absolute)
-  leanMax: 2.0,            // rad (~115 deg) far past safe; head hits the roof near ~80 deg
+  // ground control (M5): drag-down distance = power; hold time = angle. lean (from vertical) eases leanFar -> leanHigh over holdTime
+  holdTime: 1.0,           // s from a quick swipe (far) to a fully upright super-high jump
+  holdCurve: 1.6,          // ease-out exponent (>1: tilts up quickly at first, settles near vertical)
+  leanFar: 1.0,            // rad from vertical at the instant you press (~33 deg above horizontal: long, far)
+  leanHigh: -0.12,         // rad from vertical after holdTime: passes straight up (~0.85 s) and tips slightly back, for ledges right overhead
+  airHoldGravityMul: 1.3,  // t70u: hold in the air = fall 30% faster
+  airHoldDelay: 0.06,      // s after leaving the ground before a held touch counts (the launch release)
+  // M6 subsystems
+  flowWindow: 0.35, flowGain: 0.12, flowDrain: 0.6, // flow: re-launch within flowWindow s of landing to build it
+  apexSlow: 0.32, apexSlowScale: 0.45,               // slow-mo at the apex of a near-vertical big jump (real time only)
+  zoomOut: 0.16,                                     // camera pulls back up to 16% on big airtime
+  gusts: true, gustStart: 70, gustEveryMin: 9, gustEveryMax: 15, gustWarn: 1.4, gustTime: 1.6, gustAcc: 520,
+  uprightK: 9, uprightResp: 10, // air: the rider rights himself (no air spin input)
+  // walls: cling + slide; swipe (press-drag-release) launches in the swipe direction, distance = power
+  wallSlide: 230, wallLean: 0.3, wallTapPx: 14, wallSwipePx: 220, wallVMin: 700, wallVMax: 1900, wallCd: 0.2,
+  leanMax: 1.13,           // rad (~65 deg) hard cap; walls/rocks clamp it earlier so the head never touches
+  headBumpDown: 60,        // ceiling bump: upward speed is replaced by this small downward speed
+  stumbleHop: 380, stumbleKick: 110, stumbleTime: 0.45, // bad landing angle -> stumble hop (no death)
   // air spin (M3: much gentler). rate = sign * airSpinMax * (max(0,|dx|-airSpinDead)/airSpinRange)^airSpinCurve
   airSpinMax: 6.5,         // rad/s cap (was 13) - a full flip needs about a second of a long drag
   airSpinDead: 18,         // px of sideways drag ignored (deadzone)
@@ -53,10 +69,12 @@ window.BAL = {
   // birds + pickups
   birdStart: 22, birdChance: 0.35, stompV: 1350, stompPts: 150, birdR: 30, vultStompPad: 14, bumpUp: 650,
   // tumbleweeds blow in from the storm side; falling rocks drop down chimneys
-  saguaros: true, saguaroChance: 0.3, saguaroScale: 0.42,   // Modelr saguaros on low-zone roofs (arrival end): any touch = PRICKED
-  boulders: true, boulderChance: 0.22,                        // Modelr boulders at the far end of roofs (landable steps)
+  saguaros: true, saguaroChance: 0.28, saguaroChanceHigh: 0.16, saguaroStartM: 12, boulderStartM: 6, saguaroScale: 0.42,   // Modelr saguaros on low-zone roofs (arrival end): any touch = PRICKED
+  boulders: true, arches: true, archChance: 0.12, archStartM: 60, markers: true, markerScale: 0.9, cairnScale: 1.15, boulderChance: 0.25,                        // Modelr boulders at the far end of roofs (landable steps)
   // physics scarf (verlet chain; code rider now, Modelr scarf-less frames later)
-  scarfPhys: true, scarfWind: 520, scarfGrav: 380, scarfDamp: 0.95,
+  stripScale: 1.35,        // Modelr v2b strips drawn at 1.35x (1440x400 @1x) for presence on a portrait screen
+  skyStrips: true, // Modelr skyline strips (haze/far/mid/near) instead of the procedural layers
+  scarfPhys: true, scarfSub: 3, scarfIters: 12, scarfGrav: 1700, scarfDrag: 5.5, scarfBreeze: 160, scarfWind: 90, scarfFlutter: 220, scarfBend: 1.9,
   weeds: true, weedStart: 8, weedEnd: 150, weedPerMin: 3.2, weedPerMax: 6, weedR: 30.4, weedGround: 33.4, weedSpin: 0.03, weedV: 300,
   rockStart: 40, rockPerMin: 2.4, rockPerMax: 3.6, rockR: 20, rockWarn: 1.0,
   superChance: 0.07, superStart: 15, superMul: 1.3,
