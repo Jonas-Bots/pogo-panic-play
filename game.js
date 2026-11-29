@@ -101,7 +101,7 @@ function pathAdd(r, opts = {}) {
   if (Math.abs(dx) > 150 && rng() < B.coinChance) {
     for (let i = 0; i < 3; i++) { const t = (i + 1) / 4; G.coins.push({ x: lerp(prev.x, wp.x, t), y: lerp(prev.y, wp.y, t) - 150 - Math.sin(t * Math.PI) * 60, taken: false, ph: fx() * TAU }); }
   }
-  if (Math.abs(dx) > 200 && Math.abs(wp.y - prev.y) < 160 && !opts.noBird && alt > B.birdStart && rng() < B.birdChance) G.birds.push({ x0: (prev.x + wp.x) / 2, y0: Math.min(prev.y, wp.y) - rr(170, 240), amp: rr(50, 110), ph: rng() * TAU, x: 0, y: 0, alive: true, dead: 0, vy: 0 });
+  if (Math.abs(dx) > 200 && Math.abs(wp.y - prev.y) < 160 && !opts.noBird && alt > B.birdStart && rng() < B.birdChance) G.birds.push({ x0: (prev.x + wp.x) / 2, y0: Math.min(prev.y, wp.y) - rr(280, 350), amp: rr(50, 110), ph: rng() * TAU, x: 0, y: 0, alive: true, dead: 0, vy: 0 });
   if (alt > B.superStart && r.w >= 140 && rng() < B.superChance && !r.crumble) G.pickups.push({ x: wp.x + rr(-30, 30), y: r.y - 120, taken: false, ph: fx() * TAU });
   gen.last = r;
   return r;
@@ -137,7 +137,7 @@ function segChimney(open) {
   const floor = addRect({ x: x0, y: fy, w: porch + W + TR, h: B.pillarH, kind: 'pillar' });
   floor.chim = true; pathAdd(floor);
   const inX = x0 + porch;
-  if (!open) addRect({ x: x0, y: fy - H - 600, w: T, h: H + 600 - 400, kind: 'cliff' });
+  addRect({ x: x0, y: fy - H - 600, w: T, h: H + 600 - 400, kind: 'cliff' }); // M7: both sides walled - walls are the only way to turn around
   const lw = open ? 150 : Math.min(130, W * .36);
   const ledges = [];
   for (let j = 1; j < 40; j++) {
@@ -221,7 +221,7 @@ function reset(seed, fromCamp = 0) {
   G.deadT = 0; G.hitStop = 0; G.why = ''; G.flash = 0; G.noteGlow = null; G.stormT = 0;
   G.summitDone = false; G.summitT = -1; G.flow = 0; G.flowS = 0; G.slowT = 0; G.gust = { ph: 0, t: rr(B.gustEveryMin, B.gustEveryMax), dir: 1 }; G.rec = []; G.recT = 0; G.lastPi = spawn.pi || 0; G.biomeShown = biomeAt(G.maxH); G.biomeToast = 0;
   Object.assign(R, { p: { x: sx, y: spawn.y }, v: { x: 0, y: 0 }, th: 0, om: 0, rot: 0, state: 'ground', c: 0, stored: 0, storeHold: 0,
-    ground: spawn, takeoff: spawn, gt: 0, catch: false, impact: 0, passiveC: .25, airT: 0, kicks: 0, kickCd: 0, wall: null, wallCd: 0, holdT: 0, lastPi: null, stumbleT: 0, face: 1, timingPerfect: false,
+    ground: spawn, takeoff: spawn, gt: 0, catch: false, impact: 0, passiveC: .25, airT: 0, kicks: 0, kickCd: 0, wall: null, wallCd: 0, holdT: 0, lastPi: null, stumbleT: 0, face: 1, dir: 1, swipe: 0, timingPerfect: false,
     squash: 0, trail: [], rag: null, launches: 0, lastGroundY: spawn.y, super: false, superAir: false, stomps: 0, bumpCd: 0 });
   R.tip = { x: sx, y: spawn.y };
   placeOnTip();
@@ -313,7 +313,7 @@ function dressRoof(r) {
   if (pl.arch && r.w >= 300 + 316 + (pl.bould ? 170 : 0)) placeSolid(r, 'arch', r.x + 150 + 158, 1);
   else if (pl.sag) { const L = CACT_ALL, k = L[(gen.rotC = (gen.rotC || 0) + 1) % L.length] || 'saguaro_a', C = CACTK[k], sc = B.saguaroScale * C.sc * (.9 + h2 * .2), x = r.x + Math.max(C.half * sc + 90, r.w * .42);
     if (C.caps) placeCapsCactus(r, k, x, sc); else placeSaguaro(r, k, x, sc);
-    if (bi < 2 && h2 > .55 && !C.caps && PROPDATA.haz.saguaro_tiny) placeSaguaro(r, 'saguaro_tiny', x + C.half * sc + 26, B.saguaroScale * 1.25); } // a seedling on the far side: widens the hazard a little // mid-roof: land short of it or clear it
+    if (bi < 2 && h2 > .8 && !C.caps && PROPDATA.haz.saguaro_tiny) placeSaguaro(r, 'saguaro_tiny', x + C.half * sc + 26, B.saguaroScale * 1.25); } // a seedling on the far side: widens the hazard a little // mid-roof: land short of it or clear it
   if (r.note && B.markers) { placeMarker(r, r.x + r.w - 34, B.markerScale); }
   else if (pl.bould) { const L = r.bi >= 3 ? FAR_BY_BIOME[3] : FAR_ALL, k = L[(gen.rotF = (gen.rotF || 0) + 1) % L.length], half = PROPS.rock[k] ? PROPS.rock[k].half : LANDK[k].half * (LANDK[k].sc > 0 ? 1 : 1);
     if (k === 'saguaro_fallen') placeFallen(r, r.x + r.w - half - 4, LANDK[k].sc); else placeBoulder(r, k, r.x + r.w - half - 4); }
@@ -349,14 +349,20 @@ function fxHook(e) {
 }
 
 // ---------- core sim ----------
-function launch(c, perfect, passive) {
-  const cc = Math.min(1, c), over = Math.max(0, c - 1);
-  let sp = B.vMin + (B.vMax - B.vMin) * Math.pow(cc, B.chargeCurve) + over * B.vOver;
-  if (perfect) sp *= B.perfectBoost;
-  if (R.super && !passive) { sp *= B.superMul; R.super = false; R.superAir = true; float(R.p.x, R.p.y - 160, 'SPRING', '#bff3ff', 34, 1); AU.superBoing(); shake(10); }
+// M7 (Jonas t73u): hold time = power (height, a bit of distance); sideways swipe distance = distance, always in the travel direction
+function launchVel(holdT, swipeDx, perfect) {
+  const u = 1 - Math.pow(1 - clamp(holdT / B.powHold, 0, 1), B.powCurve), s = clamp(Math.abs(swipeDx) / B.swipePx, 0, 1);
+  let vy = lerp(B.vyMin, B.vyMax, u), vx = lerp(B.vxMin, B.vxMax, s) * lerp(1, B.holdVxMul, u);
+  if (perfect) { vy *= B.perfectBoost; vx *= B.perfectBoost; }
+  return { vx: R.dir * vx, vy: -vy, u, s };
+}
+function launch(c, perfect, passive, V) {
+  const cc = Math.min(1, c);
+  let sp = Math.hypot(V.vx, V.vy), k = 1;
+  if (R.super && !passive) { k = B.superMul; R.super = false; R.superAir = true; float(R.p.x, R.p.y - 160, 'SPRING', '#bff3ff', 34, 1); AU.superBoing(); shake(10); }
   else if (!passive) R.superAir = false;
-  const d = dir();
-  R.v.x = -d.x * sp; R.v.y = -d.y * sp;
+  R.th = Math.atan2(V.vx, -V.vy) * .6; const d = dir();
+  R.v.x = V.vx * k; R.v.y = V.vy * k; sp *= k;
   // spring extends: lift the body so the full-length tip starts on the roof, not inside it
   R.p.x = R.tip.x - d.x * (B.tipLen + 1); R.p.y = R.tip.y - d.y * (B.tipLen + 1);
   R.state = 'air'; R.om = 0; R.rot = 0; R.airT = 0; R.kicks = 0; R.takeoff = R.ground; R.c = 0; R.lastBounce = null;
@@ -367,7 +373,7 @@ function launch(c, perfect, passive) {
   puff(R.tip.x, R.tip.y, 6 + (cc * 8 | 0), '#ffffff', 140 + cc * 160);
   if (G.mode === 'start') { G.mode = 'play'; G.stormT = 0; }
   if (cc > .3) G.hints.charge = true;
-  if (R.holdT > B.holdTime * .6 && R.launches > 1) G.hints.lean = true;
+  if (V.s > .35 && R.launches > 1) G.hints.lean = true;
   fxLaunch(c);
   ev({ e: 'launch', c: +c.toFixed(3), th: +R.th.toFixed(3), sp: Math.round(sp), perfect: !!perfect });
 }
@@ -381,7 +387,8 @@ function land(r, tip) {
   story(r);
   const flips = Math.floor((Math.abs(R.rot) + 0.8) / TAU);
   const hop = r === R.takeoff && R.airT < B.hopMinAir && R.kicks === 0 && flips === 0;
-  R.state = 'ground'; R.ground = r; R.gt = 0; R.impact = impact; R.om = 0;
+  if (!r.chim && !hop) R.dir = routeFace(); // open ground: you face up the route again; inside a chimney the wall-bounce direction is kept
+  R.state = 'ground'; R.ground = r; R.gt = 0; R.impact = impact; R.om = 0; R.face = R.dir;
   R.v.x = 0; R.v.y = 0;
   const pressedAgo = G.t - I.pressT;
   R.timingPerfect = I.down && pressedAgo <= B.perfectWindowBefore && pressedAgo >= 0;
@@ -428,7 +435,7 @@ function land(r, tip) {
 // a really bad landing angle: stumble back upright with a little hop (no death); costs the combo and a beat of control
 function stumble(r, tip) {
   const s = Math.sign(wrap(R.th)) || 1;
-  R.lastGroundY = r.y; story(r);
+  R.lastGroundY = r.y; story(r); if (r.pi != null) R.lastPi = r.pi; if (!r.chim) R.dir = routeFace();
   R.p.y = r.y - B.tipLen - 2; R.p.x = tip.x; R.state = 'air'; R.takeoff = r; R.airT = 0; R.kicks = 0; R.rot = 0; R.c = 0; R.catch = false;
   R.v.x = -s * B.stumbleKick; R.v.y = -B.stumbleHop; R.om = 0; R.stumbleT = B.stumbleTime; R.squash = .4;
   G.combo = 1; fxBreak(); float(tip.x, r.y - 120, 'STUMBLE', '#ffd9b0', 30, .9); AU.thunk(.6); AU.bonk(.25); shake(6); puff(tip.x, r.y, 10, '#e0b07a', 200);
@@ -447,7 +454,17 @@ function bounce(r, impact) {
   ev({ e: 'bounce', kind: r.kind, sp: Math.round(sp) });
   return true;
 }
-// ---- walls: touch a wall in the air -> cling and slide; a swipe (any direction away from the rock) launches you that way
+// ---- M7 walls: any side contact in the air bounces you back the other way; the new direction sticks (momentum kept)
+const isWall = r => !r.hazard && !r.boulder && !r.prop && r.h > 60; // rock faces only: boulders and props just block, they never turn you around
+function wallBounce(r, nx, vIn) {
+  R.dir = nx; R.face = nx; R.wallCd = B.wallBounceCd; R.kicks++;
+  R.v.x = nx * Math.max(B.wallBounceMin, Math.abs(vIn) * B.wallRest); R.v.y = Math.max(R.v.y - B.wallBounceUp, -B.vyMax);
+  R.squash = .3;
+  const hx = R.p.x - nx * B.bodyR, hy = R.p.y - 10; puff(hx, hy, 8, '#e0b07a', 200); sparks(hx, hy, 6, '#ffe2b0');
+  AU.thunk(.5); AU.boing(.45, .9); shake(4); ripple(hx, hy, .5);
+  G.hints.kick = true; ev({ e: 'wall' }); ev({ e: 'kick', n: R.kicks, nx, sp: Math.round(Math.abs(R.v.x)) });
+}
+// ---- (M6 cling, unused in M7) walls: touch a wall in the air -> cling and slide; a swipe (any direction away from the rock) launches you that way
 function startWall(r, nx) {
   R.dive = 0;
   R.wall = { r, nx, t: 0 }; R.v.x = 0; R.v.y = Math.min(Math.max(R.v.y, -120), B.wallSlide); R.om = 0; R.face = nx; R.wallHold = I.down; R.wallPress = false;
@@ -562,11 +579,11 @@ function airStep(dt, S) {
       tip = tipPos();
     }
     else {
-      const pen = n.x ? (n.x > 0 ? (r.x + r.w - tip.x) : (tip.x - r.x)) : (r.y + r.h - tip.y);
+      const pen = n.x ? (n.x > 0 ? (r.x + r.w - tip.x) : (tip.x - r.x)) : (r.y + r.h - tip.y), vIn = R.v.x;
       R.p.x += n.x * (pen + .5); R.p.y += n.y * (pen + .5);
       const vn = R.v.x * n.x + R.v.y * n.y; if (vn < 0) { R.v.x -= vn * n.x; R.v.y -= vn * n.y; }
       tip = tipPos();
-      if (n.x && R.wallCd <= 0 && r.h > 60 && !r.hazard) { startWall(r, n.x); return; }
+      if (n.x && R.wallCd <= 0 && isWall(r) && vIn * n.x < -30) { wallBounce(r, n.x, vIn); return; }
     }
   }
   // body push-out (torso brushing a ledge is not fatal)
@@ -582,13 +599,13 @@ function airStep(dt, S) {
       const t0 = tipPos(); const ex = t0.x < r.x ? r.x + 6 : t0.x > r.x + r.w ? r.x + r.w - 6 : t0.x;
       if (Math.abs(ex - t0.x) < B.edgeHelp) { R.p.x += ex - t0.x; R.p.y -= (t0.y - r.y); const t1 = tipPos(); t1.y = r.y; land(r, t1); return; }
     }
-    const push = B.bodyR - dl; R.p.x += nx * push; R.p.y += ny * push;
+    const push = B.bodyR - dl, vIn = R.v.x; R.p.x += nx * push; R.p.y += ny * push;
     const vn = R.v.x * nx + R.v.y * ny; if (vn < 0) { R.v.x -= vn * nx; R.v.y -= vn * ny; }
-    if (Math.abs(nx) > .8 && R.wallCd <= 0 && r.h > 60 && !r.hazard) { startWall(r, Math.sign(nx)); return; }
+    if (Math.abs(nx) > .8 && R.wallCd <= 0 && isWall(r) && vIn * nx < -30) { wallBounce(r, Math.sign(nx), vIn); return; }
   }
   checkHead(S);
 }
-// the head is a soft body now (Jonas: no more head-bonk deaths). Cacti still prick.
+// the head is a soft body (t67u) except for a hard near-vertical ceiling hit (t73u: 'you can still hit your head, it's just harder'). Cacti still prick.
 function checkHead(S) {
   const h = headPos();
   for (const r of S) { const c = circRect(h, B.headR, r); if (!c) continue;
@@ -596,7 +613,9 @@ function checkHead(S) {
     if (R.state !== 'air') continue; // on the ground the lean is clamped so the head never reaches a wall (see safeLean)
     let dl = Math.hypot(c.dx, c.dy), nx = 0, ny = 1; if (dl > 1e-3) { nx = c.dx / dl; ny = c.dy / dl; }
     const push = B.headR - dl; R.p.x += nx * push; R.p.y += ny * push;
+    if (Math.abs(nx) > .7 && R.wallCd <= 0 && isWall(r) && R.v.x * nx < -30) { wallBounce(r, Math.sign(nx), R.v.x); continue; } // head against a wall side = a wall bounce too
     const vn = R.v.x * nx + R.v.y * ny;
+    if (ny > .5 && -R.v.y > B.bonkV && Math.abs(R.v.x) < B.bonkVert * -R.v.y) { die('bonk', r, c); return true; } // M7: bonks are back, but only a hard, near-vertical hit
     if (vn < 0) { R.v.x -= vn * nx * 1.25; R.v.y -= vn * ny * 1.25; // stop motion into the rock, tiny rebound
       if (ny > .5) R.v.y = Math.max(R.v.y, B.headBumpDown);       // ceiling: upward motion ends with a light bump
       if (R.bonkCd <= 0 && -vn > 160) { R.bonkCd = .35; AU.bonk(.3); shake(4); R.om += (nx || (fx() - .5)) * 2;
@@ -626,25 +645,17 @@ function groundStep(dt, S) {
     startCatch();
   }
   if (R.catch) {
-    const cd = clamp((I.y - R.refY) / B.chargePx, 0, 1);
-    if (R.storeHold > 0) R.storeHold -= dt; else R.stored *= Math.pow(0.5, dt / B.storeHalfLife);
-    R.c = Math.min(B.maxCharge, cd + R.stored);
-    if (R.holdT === 0) R.face = pickFace(S);
-    R.holdT += dt;
-    R.th = safeLean(R.face * leanAt(R.holdT), S);
-    AU.charge(Math.min(1, R.c), true);
-    if (!I.down) { AU.charge(0, false); placeOnTip(); launch(R.c, R.timingPerfect && R.gt < 0.6); return; }
+    R.holdT += dt; R.face = R.dir;
+    const pf = R.timingPerfect && R.gt < 0.6, V = launchVel(R.holdT, I.x - R.refX, pf);
+    R.c = V.u; R.swipe = V.s;
+    R.th = safeLean(Math.atan2(V.vx, -V.vy) * .6, S);
+    AU.charge(V.u, true);
+    if (!I.down) { AU.charge(0, false); placeOnTip(); launch(V.u, pf, false, V); return; }
   } else {
-    const T = B.passiveTime, k = Math.min(1, R.gt / T);
-    R.c = Math.sin(Math.PI * k) * R.passiveC;
-    R.th = lerp(R.th, R.th * B.passiveRight, Math.min(1, dt / T));
-    if (R.gt >= T) {
-      R.c = 0; placeOnTip();
-      const sp = clamp(R.impact * B.passiveRest, B.vMin, B.passiveMax);
-            launch(0, false, true);
-      const d = dir(); R.v.x = -d.x * sp; R.v.y = -d.y * sp;
-      return;
-    }
+    const T = B.idleDelay, k = Math.min(1, R.gt / T);
+    R.c = Math.sin(Math.PI * k) * .25; R.face = R.dir;
+    R.th = lerp(R.th, 0, Math.min(1, dt * 10));
+    if (R.gt >= T) { R.c = 0; placeOnTip(); launch(0, false, true, { vx: (G.mode === 'play' ? R.dir * B.idleVx : 0), vy: -B.idleVy, u: 0, s: 0 }); return; }
   }
   placeOnTip();
   checkHead(S);
@@ -664,7 +675,7 @@ function die(why, r, c) {
     stick: { x: R.p.x + d.x * 20, y: R.p.y + d.y * 20, vx: R.v.x * .5 - bv.x * .4, vy: -700 - fx() * 300, th: R.th, om: (fx() < .5 ? -1 : 1) * (10 + fx() * 8) },
   };
   if (why === 'bonk') {
-    float(h.x, h.y - 70, 'BONK!', '#ff6a5e', 72, 1.4); sparks(h.x, h.y, 18, '#fff'); stars(h.x, h.y);
+    sparks(h.x, h.y, 18, '#fff'); G.flash = .2;
     shake(B.shakeBonk); G.hitStop = .14; AU.bonk();
   } else if (why === 'cactus') {
     sparks(h.x, h.y, 16, '#ffd59a'); stars(h.x, h.y);
@@ -850,8 +861,8 @@ function step(dt) {
 function hintWanted(k) {
   if (G.hints[k]) return false;
   if (k === 'charge') return G.mode === 'start' || (R.state === 'ground' && G.mode === 'play' && R.gt > .3);
-  if (k === 'lean') return G.hints.charge && R.state === 'ground' && G.mode === 'play' && R.gt > .25;
-  if (k === 'kick') return !!R.wall && G.mode === 'play';
+  if (k === 'lean') return G.hints.charge && R.state === 'ground' && G.mode === 'play' && R.catch && R.holdT > .2;
+  if (k === 'kick') return G.hints.lean && R.state === 'ground' && G.mode === 'play' && routeFace() !== R.dir;
   if (k === 'spin') return false;
   return false;
 }
@@ -1263,11 +1274,8 @@ function drawWallArrow() {
   const hx = x0 + ux * (L + 12), hy = y0 + uy * (L + 12); ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx - ux * 18 - uy * 10, hy - uy * 18 + ux * 10); ctx.lineTo(hx - ux * 18 + uy * 10, hy - uy * 18 - ux * 10); ctx.closePath(); ctx.fill();
 }
 function drawPreview() {
-  const d = dir(); const c = Math.min(1, R.c), over = Math.max(0, R.c - 1);
-  let sp = B.vMin + (B.vMax - B.vMin) * Math.pow(c, B.chargeCurve) + over * B.vOver;
-  if (R.timingPerfect && R.gt < .6) sp *= B.perfectBoost;
-  if (R.super) sp *= B.superMul;
-  let x = R.p.x, y = R.p.y, vx = -d.x * sp, vy = -d.y * sp;
+  const V = launchVel(R.holdT, I.x - R.refX, R.timingPerfect && R.gt < .6), k = R.super ? B.superMul : 1;
+  let x = R.p.x, y = R.p.y, vx = V.vx * k, vy = V.vy * k;
   ctx.fillStyle = 'rgba(255,236,200,.9)';
   for (let i = 0; i < 14; i++) { for (let k = 0; k < 3; k++) { vy += B.gravity / 120; x += vx / 120; y += vy / 120; } if (i > 1) { ctx.beginPath(); ctx.arc(x, y, 6 - i * .3, 0, TAU); ctx.fill(); } }
 }
@@ -1276,6 +1284,7 @@ function drawHint(k, x, y, label, anim) {
   ctx.save(); ctx.globalAlpha = a;
   const t = (G.t % 1.6) / 1.6;
   if (anim === 'down') { const hy = y + lerp(0, 150, Math.min(1, t * 1.4)); drawHand(x, hy, t > .75); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.setLineDash([10, 10]); ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 160); ctx.stroke(); ctx.setLineDash([]); }
+  if (anim === 'side') { const u = (G.t % 1.6) / 1.6, sx = x + lerp(-60, 90, Math.min(1, u * 1.3)); drawHand(sx, y, true); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.setLineDash([10, 10]); ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x - 60, y); ctx.lineTo(x + 100, y); ctx.stroke(); ctx.setLineDash([]); }
   if (anim === 'hold') { const u = (G.t % 2) / 2; drawHand(x, y, true); ctx.strokeStyle = 'rgba(255,240,220,.8)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, 34, -Math.PI / 2, -Math.PI / 2 + TAU * u); ctx.stroke(); }
   htext(label, R.p.x, y - 80, 26, 1, 'center');
   ctx.restore();
@@ -1958,9 +1967,9 @@ function render() {
   if (G.mode !== 'start' || G.storm.x > x0 - 800) drawStorm();
   for (const t of G.texts) { const a = clamp(t.life / t.max * 2.5, 0, 1); const pop = 1; ctx.globalAlpha = a; const hw = Math.min(VW / 2 - 10, t.text.length * t.size * .28 + 20); text(t.text, clamp(t.x, cam.x + hw, cam.x + VW - hw), t.y, t.size * pop, t.col === '#fff' || t.col === '#ffffff' ? 'warm' : t.col); ctx.globalAlpha = 1; }
   const hx = R.p.x - 130;
-  drawHint('charge', hx, (R.state === 'ground' ? R.p.y : R.tip.y - 84) - 60, 'SWIPE DOWN TO JUMP', 'down');
-  drawHint('lean', R.p.x, R.p.y + 140, 'QUICK = FAR  \u00b7  HOLD LONGER = HIGHER', 'hold');
-  if (G.hintA.kick > .01) { ctx.globalAlpha = G.hintA.kick; text('SWIPE OFF THE WALL', R.p.x + (R.wall ? R.wall.nx * 40 : 0), R.p.y + 150, 30, 'warm'); ctx.globalAlpha = 1; }
+  drawHint('charge', hx, (R.state === 'ground' ? R.p.y : R.tip.y - 84) - 60, 'HOLD TO JUMP  \u00b7  LONGER = HIGHER', 'hold');
+  drawHint('lean', R.p.x, R.p.y + 140, 'SLIDE SIDEWAYS WHILE HOLDING = FARTHER', 'side');
+  if (G.hintA.kick > .01) { ctx.globalAlpha = G.hintA.kick; text('BOUNCE OFF A WALL TO TURN BACK', R.p.x, R.p.y + 150, 26, 'warm'); ctx.globalAlpha = 1; }
   ctx.restore();
   drawMotes(P); drawGust();
   if (G.stormNear > 0 && G.mode !== 'start') {
@@ -2039,7 +2048,7 @@ function drawHUD() {
     const a = clamp((G.deadT - .7) * 3, 0, 1); ctx.globalAlpha = a;
     const y = VH * .42;
     const dg = ctx.createLinearGradient(0, y - 260, 0, y + 360); dg.addColorStop(0, 'rgba(20,8,20,0)'); dg.addColorStop(.3, 'rgba(20,8,20,.62)'); dg.addColorStop(.7, 'rgba(20,8,20,.62)'); dg.addColorStop(1, 'rgba(20,8,20,0)'); ctx.fillStyle = dg; ctx.fillRect(0, y - 260, VW, 620);
-    const why = { storm: 'TAKEN BY THE SANDSTORM', fell: 'THE MOUNTAIN LET YOU GO', rock: 'STRUCK BY FALLING STONE', cactus: 'CAUGHT ON THE THORNS' }[G.why] || 'FALLEN';
+    const why = { storm: 'TAKEN BY THE SANDSTORM', fell: 'THE MOUNTAIN LET YOU GO', rock: 'STRUCK BY FALLING STONE', cactus: 'CAUGHT ON THE THORNS', bonk: 'THE STONE DID NOT GIVE' }[G.why] || 'FALLEN';
     htext(why, VW / 2, y - 120, 26, .9, 'center', '#f2d6b4');
     htext(Math.floor(G.maxH) + ' M', VW / 2, y - 10, 84, 1, 'center', '#fff3dc');
     htext(G.score + '', VW / 2, y + 70, 26, .75, 'center', '#e8c9a0');
@@ -2193,7 +2202,7 @@ window.PP = {
   G, R, I, B, reset, render, step, pathPos, POST, VIEW, birdPos, placeSaguaro, placeBoulder, placeCairn, placeMarker, placeSolid, placeCapsCactus, capHit, SPR, SCARF,
   run(sec) { const n = Math.max(1, Math.round(sec / DT)); for (let i = 0; i < n; i++) { if (G.hitStop > 0) { G.hitStop -= DT; } else step(DT); if (PP.hook) PP.hook(); } },
   press(x, y) { pressAt(x, y); }, move: moveTo, release: releaseAt,
-  tip: tipPos, head: headPos, solids, launch, dir, dxForLean, dxForSpin, routeFace, pickFace, ensureLevel, leanAt, holdForLean, wallSwipeVel, spinFromDx, leanFromDx,
+  tip: tipPos, head: headPos, solids, launch, dir, dxForLean, dxForSpin, routeFace, pickFace, ensureLevel, leanAt, holdForLean, wallSwipeVel, launchVel, spinFromDx, leanFromDx,
   setAir(o) { R.state = 'air'; Object.assign(R.p, o.p || {}); Object.assign(R.v, o.v || {}); if (o.th != null) R.th = o.th; R.om = o.om || 0; R.rot = 0; R.airT = 0; R.kicks = 0; R.kickCd = 0; R.takeoff = null; G.mode = 'play'; },
   addRect(r) { return addRect(Object.assign({ kind: 'ledge' }, r)); },
   platforms() { return G.rects.filter(r => r.active).map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h, n: r.n, pi: r.pi, kind: r.kind, active: r.active, bouncy: !!r.bouncy, camp: r.camp, summit: !!r.summit })); },
