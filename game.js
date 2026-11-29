@@ -74,7 +74,7 @@ const G = { t: 0, mode: 'start', rects: [], coins: [], parts: [], texts: [], pat
   hitStop: 0, ca: 0, sunVis: 0, deadT: 0, why: '', seed: 1, coinsGot: 0, runs: 0, events: [], flash: 0,
   flow: 0, flowS: 0, slowT: 0, zoom: 1, apexArm: false, gust: { ph: 0, t: 8, dir: 1 }, gustI: 0, rec: [], recT: 0, ghost: null, ghostH: 0,
   campReached: 0, campStart: 0, summitDone: false, summitT: -1, runT: 0, noteGlow: null, riderS: 0,
-  hints: store.get('hints', { charge: false, lean: false, kick: false, spin: false }), hintA: { charge: 0, lean: 0, kick: 0, spin: 0 },
+  hints: store.get('hints', { charge: false, lean: false, kick: false, spin: false }), hintA: { charge: 0, lean: 0, kick: 0, spin: 0, peak: 0 },
   newBest: false };
 const R = { p: { x: 0, y: 0 }, v: { x: 0, y: 0 }, th: 0, om: 0, rot: 0, state: 'ground', c: 0, stored: 0, storeHold: 0,
   tip: { x: 0, y: 0 }, ground: null, takeoff: null, gt: 0, catch: false, refX: 0, refY: 0, th0: 0, impact: 0, passiveC: 0,
@@ -350,11 +350,14 @@ function fxHook(e) {
 
 // ---------- core sim ----------
 // M7 (Jonas t73u): hold time = power (height, a bit of distance); sideways swipe distance = distance, always in the travel direction
+// M8 (Jonas t74u): the jump bar goes up and down while you hold; release = the bar's current value (a timing meter)
+function barAt(t) { const p = (Math.max(0, t) / B.barPeriod) % 1; return p < .5 ? p * 2 : 2 - p * 2; }
 function launchVel(holdT, swipeDx, perfect) {
-  const u = 1 - Math.pow(1 - clamp(holdT / B.powHold, 0, 1), B.powCurve), s = clamp(Math.abs(swipeDx) / B.swipePx, 0, 1);
+  const u = barAt(holdT), s = clamp(Math.abs(swipeDx) / B.swipePx, 0, 1), peak = u >= B.barPerfect;
   let vy = lerp(B.vyMin, B.vyMax, u), vx = lerp(B.vxMin, B.vxMax, s) * lerp(1, B.holdVxMul, u);
+  if (peak) { vy *= B.barPeakBoost; vx *= B.barPeakBoost; }
   if (perfect) { vy *= B.perfectBoost; vx *= B.perfectBoost; }
-  return { vx: R.dir * vx, vy: -vy, u, s };
+  return { vx: R.dir * vx, vy: -vy, u, s, peak };
 }
 function launch(c, perfect, passive, V) {
   const cc = Math.min(1, c);
@@ -375,6 +378,8 @@ function launch(c, perfect, passive, V) {
   if (cc > .3) G.hints.charge = true;
   if (V.s > .35 && R.launches > 1) G.hints.lean = true;
   fxLaunch(c);
+  R.barRel = { u: V.u, peak: !!V.peak, t: G.t };
+  if (V.peak) { G.hints.peak = true; G.flash = Math.max(G.flash || 0, .12); G.barFlash = 1; G.trick += B.barPeakPts; AU.peak(); sparks(R.tip.x, R.tip.y, 14, '#ffe27a'); float(R.p.x, R.p.y - 150, 'PEAK', '#ffe27a', 34, .9); ev({ e: 'peak' }); }
   ev({ e: 'launch', c: +c.toFixed(3), th: +R.th.toFixed(3), sp: Math.round(sp), perfect: !!perfect });
 }
 function land(r, tip) {
@@ -645,7 +650,8 @@ function groundStep(dt, S) {
     startCatch();
   }
   if (R.catch) {
-    R.holdT += dt; R.face = R.dir;
+    const p0 = (R.holdT / B.barPeriod) % 1; R.holdT += dt; R.face = R.dir; const p1 = (R.holdT / B.barPeriod) % 1;
+    if (p0 < .5 && p1 >= .5) { AU.tick(); G.barFlash = Math.max(G.barFlash || 0, .6); } // the bar touches the top
     const pf = R.timingPerfect && R.gt < 0.6, V = launchVel(R.holdT, I.x - R.refX, pf);
     R.c = V.u; R.swipe = V.s;
     R.th = safeLean(Math.atan2(V.vx, -V.vy) * .6, S);
@@ -854,7 +860,7 @@ function step(dt) {
   if (G.mode === 'start' && !G.campStart) { tx = R.p.x - VW / 2 + 10; ty = R.p.y - VH * 0.64; }
   const k = 1 - Math.exp(-4.5 * dt);
   G.cam.x += (tx - G.cam.x) * k; G.cam.y += (ty - G.cam.y) * k;
-  G.cam.shake *= Math.exp(-9 * dt);
+  G.cam.shake *= Math.exp(-9 * dt); if (G.barFlash) G.barFlash = Math.max(0, G.barFlash - dt * 3);
   fxStep(dt);
   ensureLevel();
 }
@@ -863,6 +869,7 @@ function hintWanted(k) {
   if (k === 'charge') return G.mode === 'start' || (R.state === 'ground' && G.mode === 'play' && R.gt > .3);
   if (k === 'lean') return G.hints.charge && R.state === 'ground' && G.mode === 'play' && R.catch && R.holdT > .2;
   if (k === 'kick') return G.hints.lean && R.state === 'ground' && G.mode === 'play' && routeFace() !== R.dir;
+  if (k === 'peak') return G.hints.charge && R.state === 'ground' && G.mode === 'play' && R.catch;
   if (k === 'spin') return false;
   return false;
 }
@@ -1130,6 +1137,8 @@ const AU = (() => {
     perfect(n) { const b = mf(74 + [0, 3, 7, 10, 12, 15, 19][Math.min(6, n - 1 < 0 ? 0 : n - 1)]); tone('sine', b, b, .9, .16, 0, echo); tone('triangle', b * 1.5, b * 1.5, .6, .06, .04, echo); }, // a soft bell, rising with the streak
     kick(n) { noise(.05, .6, 2600, 0, 'bandpass'); tone('square', 260 + n * 40, 760 + n * 90, .13, .16); tone('triangle', 200, 600, .2, .3); },
     bonk(v = 1) { tone('square', 880, 110, .28, .22 * v); tone('sine', 240, 70, .35, .5 * v); noise(.12, .5 * v, 1500); tone('triangle', 1400, 1350, .5, .1 * v, .05); },
+    tick() { tone('square', 1760, 1700, .05, .05); tone('sine', mf(91), mf(91), .12, .06); },
+    peak() { tone('triangle', mf(79), mf(91), .25, .16); tone('sine', mf(86), mf(98), .45, .1, .05, echo); noise(.12, .15, 5000, 0, 'highpass'); },
     coin() { tone('sine', mf(86), mf(86), .25, .07, 0, echo); tone('sine', mf(93), mf(93), .35, .05, .05, echo); },
     splash(v = 1) { noise(.6, .7 * v, 2500, 0, 'lowpass', null, 300); tone('sine', 300, 80, .3, .25 * v); },
     crumble() { noise(.4, .45, 600, 0, 'lowpass', null, 150); },
@@ -1273,12 +1282,41 @@ function drawWallArrow() {
   ctx.beginPath(); ctx.moveTo(x0 + ux * 30, y0 + uy * 30); ctx.lineTo(x0 + ux * L, y0 + uy * L); ctx.stroke();
   const hx = x0 + ux * (L + 12), hy = y0 + uy * (L + 12); ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx - ux * 18 - uy * 10, hy - uy * 18 + ux * 10); ctx.lineTo(hx - ux * 18 + uy * 10, hy - uy * 18 - ux * 10); ctx.closePath(); ctx.fill();
 }
+// M8 jump bar: world-space meter beside the rider; fills and drains while you hold, gold PEAK zone at the top
+let barA = 0, barU = 0, barT = 0, barX = 0, barY = 0;
+function drawJumpBar() {
+  const live = R.state === 'ground' && R.catch && G.mode !== 'dead', dtR = Math.min(.1, Math.max(0, G.t - barT)); barT = G.t;
+  if (live) { barU = R.c; barX = R.p.x - R.dir * 82; barY = R.p.y + 30; }
+  else if (R.barRel && G.t - R.barRel.t < .5) barU = R.barRel.u;
+  barA = clamp(barA + (live ? dtR * 10 : -dtR * 3.5), 0, 1); if (barA <= .01) return;
+  const H = 200, W = 28, x = barX - W / 2, y = barY - H, u = clamp(barU, 0, 1), inPk = u >= B.barPerfect, fl = G.barFlash || 0, pulse = inPk ? 1 + .06 * Math.sin(G.t * 40) : 1;
+  ctx.save(); ctx.globalAlpha = barA; ctx.translate(barX, barY - H / 2); ctx.scale(pulse, pulse); ctx.translate(-barX, -(barY - H / 2));
+  const rr = (x0, y0, w, h, r) => { ctx.beginPath(); ctx.moveTo(x0 + r, y0); ctx.arcTo(x0 + w, y0, x0 + w, y0 + h, r); ctx.arcTo(x0 + w, y0 + h, x0, y0 + h, r); ctx.arcTo(x0, y0 + h, x0, y0, r); ctx.arcTo(x0, y0, x0 + w, y0, r); ctx.closePath(); };
+  rr(x - 5, y - 5, W + 10, H + 10, 12); ctx.fillStyle = 'rgba(24,10,18,.62)'; ctx.fill();
+  const pz = H * (1 - B.barPerfect); // gold PEAK zone
+  ctx.fillStyle = 'rgba(255,214,90,' + (.22 + .25 * fl) + ')'; ctx.fillRect(x, y, W, pz);
+  const fh = u * H;
+  if (fh > 1) {
+    const g = ctx.createLinearGradient(0, y + H, 0, y); g.addColorStop(0, '#d9482e'); g.addColorStop(.5, '#ff9a3c'); g.addColorStop(.85, '#ffd35a'); g.addColorStop(1, '#fff6c8');
+    if (u > .7) { ctx.shadowColor = '#ffd36b'; ctx.shadowBlur = 26 * (u - .7) / .3 + 14 * fl; }
+    rr(x, y + H - fh, W, fh, 8); ctx.fillStyle = g; ctx.fill(); ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x + 4, y + H - fh + 3, 4, Math.max(0, fh - 6));
+  }
+  ctx.strokeStyle = inPk ? '#ffe27a' : 'rgba(255,240,220,.85)'; ctx.lineWidth = inPk ? 4 : 3; rr(x - 5, y - 5, W + 10, H + 10, 12); ctx.stroke();
+  ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 3, y + pz); ctx.lineTo(x + W + 3, y + pz); ctx.stroke();
+  // level pointer
+  const ly = y + H - fh; ctx.fillStyle = inPk ? '#fff6c8' : '#ffffff'; ctx.beginPath(); ctx.moveTo(x + W + 8, ly); ctx.lineTo(x + W + 20, ly - 8); ctx.lineTo(x + W + 20, ly + 8); ctx.closePath(); ctx.fill();
+  if (fl > .01) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,240,180,' + (fl * .7).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(barX, y + 4, 26 + 30 * (1 - fl), 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
+  ctx.globalAlpha = barA * (inPk ? 1 : .75); text('PEAK', barX, y - 20, 20, 'warm');
+  ctx.restore();
+}
 function drawPreview() {
   const V = launchVel(R.holdT, I.x - R.refX, R.timingPerfect && R.gt < .6), k = R.super ? B.superMul : 1;
   let x = R.p.x, y = R.p.y, vx = V.vx * k, vy = V.vy * k;
   ctx.fillStyle = 'rgba(255,236,200,.9)';
   for (let i = 0; i < 14; i++) { for (let k = 0; k < 3; k++) { vy += B.gravity / 120; x += vx / 120; y += vy / 120; } if (i > 1) { ctx.beginPath(); ctx.arc(x, y, 6 - i * .3, 0, TAU); ctx.fill(); } }
 }
+function hintX(label, size) { const hw = Math.min(VW / 2 - 10, label.length * size * .37 + 16); return clamp(R.p.x, G.cam.x + hw, G.cam.x + VW - hw); }
 function drawHint(k, x, y, label, anim) {
   const a = G.hintA[k]; if (a <= 0.01) return;
   ctx.save(); ctx.globalAlpha = a;
@@ -1286,7 +1324,7 @@ function drawHint(k, x, y, label, anim) {
   if (anim === 'down') { const hy = y + lerp(0, 150, Math.min(1, t * 1.4)); drawHand(x, hy, t > .75); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.setLineDash([10, 10]); ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 160); ctx.stroke(); ctx.setLineDash([]); }
   if (anim === 'side') { const u = (G.t % 1.6) / 1.6, sx = x + lerp(-60, 90, Math.min(1, u * 1.3)); drawHand(sx, y, true); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.setLineDash([10, 10]); ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x - 60, y); ctx.lineTo(x + 100, y); ctx.stroke(); ctx.setLineDash([]); }
   if (anim === 'hold') { const u = (G.t % 2) / 2; drawHand(x, y, true); ctx.strokeStyle = 'rgba(255,240,220,.8)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, 34, -Math.PI / 2, -Math.PI / 2 + TAU * u); ctx.stroke(); }
-  htext(label, R.p.x, y - 80, 26, 1, 'center');
+  htext(label, hintX(label, 26), y - 80, 26, 1, 'center');
   ctx.restore();
 }
 
@@ -1952,6 +1990,7 @@ function render() {
   for (const p of G.parts) if (p.t === 'smoke') { const a = clamp(p.life / p.max, 0, 1); ctx.fillStyle = 'rgba(46,24,22,' + (a * a * .26).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(p.x, p.y, p.s * (2.2 - a * 1.2), 0, TAU); ctx.fill(); }
   if (R.superAir && R.trail.length > 2) { ctx.lineCap = 'round'; for (let i = 1; i < R.trail.length; i++) { const a = R.trail[i - 1], b2 = R.trail[i]; ctx.strokeStyle = R.superAir ? 'rgba(150,255,255,' + (i / R.trail.length * .7) + ')' : 'rgba(255,215,160,' + (i / R.trail.length * .4) + ')'; ctx.lineWidth = i * (R.superAir ? 2.4 : 1.5); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b2.x, b2.y); ctx.stroke(); } }
   if (R.state === 'ground' && R.catch && R.c > .05 && G.mode !== 'dead') drawPreview();
+  drawJumpBar();
   if (R.wall && R.wallPress && I.down && G.mode !== 'dead') drawWallArrow();
   drawGhost(P); drawSmear(); drawFlow();
   drawRiderFull(P);
@@ -1966,10 +2005,11 @@ function render() {
   }
   if (G.mode !== 'start' || G.storm.x > x0 - 800) drawStorm();
   for (const t of G.texts) { const a = clamp(t.life / t.max * 2.5, 0, 1); const pop = 1; ctx.globalAlpha = a; const hw = Math.min(VW / 2 - 10, t.text.length * t.size * .28 + 20); text(t.text, clamp(t.x, cam.x + hw, cam.x + VW - hw), t.y, t.size * pop, t.col === '#fff' || t.col === '#ffffff' ? 'warm' : t.col); ctx.globalAlpha = 1; }
-  const hx = R.p.x - 130;
-  drawHint('charge', hx, (R.state === 'ground' ? R.p.y : R.tip.y - 84) - 60, 'HOLD TO JUMP  \u00b7  LONGER = HIGHER', 'hold');
+  const hx = R.p.x - (R.dir > 0 ? 190 : -190);
+  drawHint('charge', hx, (R.state === 'ground' ? R.p.y : R.tip.y - 84) - 60, 'HOLD  \u00b7  LET GO WHEN THE BAR IS HIGH', 'hold');
+  if (G.hintA.peak > .01) { ctx.globalAlpha = G.hintA.peak; text('LET GO IN THE GOLD = PEAK JUMP', hintX('LET GO IN THE GOLD = PEAK JUMP', 24), R.p.y - 260, 24, 'warm'); ctx.globalAlpha = 1; }
   drawHint('lean', R.p.x, R.p.y + 140, 'SLIDE SIDEWAYS WHILE HOLDING = FARTHER', 'side');
-  if (G.hintA.kick > .01) { ctx.globalAlpha = G.hintA.kick; text('BOUNCE OFF A WALL TO TURN BACK', R.p.x, R.p.y + 150, 26, 'warm'); ctx.globalAlpha = 1; }
+  if (G.hintA.kick > .01) { ctx.globalAlpha = G.hintA.kick; text('BOUNCE OFF A WALL TO TURN BACK', hintX('BOUNCE OFF A WALL TO TURN BACK', 26), R.p.y + 150, 26, 'warm'); ctx.globalAlpha = 1; }
   ctx.restore();
   drawMotes(P); drawGust();
   if (G.stormNear > 0 && G.mode !== 'start') {
@@ -2202,7 +2242,7 @@ window.PP = {
   G, R, I, B, reset, render, step, pathPos, POST, VIEW, birdPos, placeSaguaro, placeBoulder, placeCairn, placeMarker, placeSolid, placeCapsCactus, capHit, SPR, SCARF,
   run(sec) { const n = Math.max(1, Math.round(sec / DT)); for (let i = 0; i < n; i++) { if (G.hitStop > 0) { G.hitStop -= DT; } else step(DT); if (PP.hook) PP.hook(); } },
   press(x, y) { pressAt(x, y); }, move: moveTo, release: releaseAt,
-  tip: tipPos, head: headPos, solids, launch, dir, dxForLean, dxForSpin, routeFace, pickFace, ensureLevel, leanAt, holdForLean, wallSwipeVel, launchVel, spinFromDx, leanFromDx,
+  tip: tipPos, head: headPos, solids, launch, dir, dxForLean, dxForSpin, routeFace, pickFace, ensureLevel, leanAt, holdForLean, wallSwipeVel, launchVel, barAt, spinFromDx, leanFromDx,
   setAir(o) { R.state = 'air'; Object.assign(R.p, o.p || {}); Object.assign(R.v, o.v || {}); if (o.th != null) R.th = o.th; R.om = o.om || 0; R.rot = 0; R.airT = 0; R.kicks = 0; R.kickCd = 0; R.takeoff = null; G.mode = 'play'; },
   addRect(r) { return addRect(Object.assign({ kind: 'ledge' }, r)); },
   platforms() { return G.rects.filter(r => r.active).map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h, n: r.n, pi: r.pi, kind: r.kind, active: r.active, bouncy: !!r.bouncy, camp: r.camp, summit: !!r.summit })); },

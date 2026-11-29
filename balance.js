@@ -17,7 +17,11 @@ window.BAL = {
   leanHigh: -0.12,         // rad from vertical after holdTime: passes straight up (~0.85 s) and tips slightly back, for ledges right overhead
   // M7 controls (Jonas t73u): HOLD TIME = power (mostly height, a bit of distance); SIDEWAYS SWIPE distance = horizontal distance,
   // always in the travel direction (the swipe's side doesn't matter). Direction only flips on a wall bounce. No input = small hops forward.
-  powHold: 0.85,           // s of holding for full power
+  powHold: 0.5,            // (bot search range) = half a bar cycle
+  barPeriod: 1.0,          // M8: s for the jump bar to go min -> max -> min while holding
+  barPerfect: 0.9,         // bar >= this on release = PEAK (gold zone)
+  barPeakBoost: 1.07,      // PEAK release: x jump speed
+  barPeakPts: 150,
   powCurve: 1.35,          // ease-out exponent on hold -> power
   vyMin: 640, vyMax: 2000, // vertical launch speed: quick tap .. full hold
   vxMin: 170, vxMax: 860,  // horizontal speed: no swipe .. full swipe
